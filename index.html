@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0e433a">
+<title>Olist · 销售漏斗与经营分析</title>
+<link rel="stylesheet" href="dashboard/style.css">
+<script defer src="dashboard/data.js"></script><script defer src="dashboard/app.js"></script>
+</head>
+<body>
+<header class="masthead"><div class="wrap head-inner"><a class="brand" href="#top" aria-label="返回顶部"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span><b>Olist</b><span>经营分析</span></a><nav aria-label="看板模块"><a href="#trends">趋势</a><a href="#funnel">漏斗</a><a href="#ranking">效率对标</a><a href="#alerts">异动下钻</a></nav></div></header>
+<main id="top" class="wrap">
+<section class="intro"><div><h1>销售漏斗与履约效率</h1><p>巴西电商订单分析<span class="dot">·</span><span id="coverage">正在读取数据</span></p></div><a href="https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce" class="source">Olist 公开数据集&nbsp; ↗</a></section>
+<div id="failure" hidden role="alert"></div>
+<div id="content" hidden>
+<section aria-label="全期指标" class="kpi-grid" id="kpis"></section>
+<div class="grid first">
+<section class="card" id="trends"><div class="card-heading"><div><h2>经营趋势</h2><p>按下单日期归集，首尾月份记录稀疏</p></div><div class="segment" aria-label="趋势时间粒度" id="grain"><button data-value="day">日</button><button data-value="week" aria-pressed="true">周</button><button data-value="month">月</button></div></div>
+<div class="controls"><label>指标<select id="indicator"><option value="gmv">商品 GMV</option><option value="orders">下单量</option><option value="aov">客单价</option><option value="on_time_rate">准时签收率</option><option value="avg_delivery_days">平均履约时长</option></select></label><label>区间<select id="range"><option value="0">全期</option><option value="180">最近 180 天</option><option value="90">最近 90 天</option></select></label></div>
+<div id="trendChart" class="chart"></div><div class="readout" id="trendReadout" aria-live="polite"></div>
+</section>
+<section class="card" id="funnel"><div class="card-heading"><div><h2>订单转化漏斗</h2><p>逐阶段查看留存、转化与耗时</p></div></div><div class="funnel-table" id="funnelTable"></div><p class="footnote" id="funnelNote"></p></section>
+</div>
+<section class="card" id="ranking"><div class="card-heading"><div><h2>效率对标</h2><p>选择一行，查看该州或卖家的经营明细</p></div><div class="segment" aria-label="对标维度" id="dimension"><button data-value="region" aria-pressed="true">客户州</button><button data-value="seller">卖家</button></div></div>
+<div class="rank-layout"><div><div class="controls"><label>排名指标<select id="rankMetric"><option value="gmv">商品 GMV</option><option value="orders">订单数</option><option value="aov">客单价</option><option value="gmv_per_freight">GMV / 运费</option><option value="gmv_per_seller">活跃卖家单产</option></select></label><label class="search-label">查找<input id="memberSearch" type="search" placeholder="输入州代码" aria-label="查找州或卖家"></label></div><div id="rankTable"></div><div class="pager"><span id="pageSummary"></span><div><button id="previous" aria-label="上一页">←</button><button id="next" aria-label="下一页">→</button></div></div></div><aside class="detail" id="memberDetail" aria-live="polite"></aside></div>
+<details id="driverDetail"><summary>过程指标与次月业绩的关联</summary><div class="controls"><label>过程指标<select id="driverFeature"><option value="delivery_days">平均履约时长</option><option value="freight_share">运费占比</option><option value="review_score">平均评价分</option></select></label></div><div id="driverResults"></div><p class="footnote">每个观测为一个客户州的相邻完整月份，两个月各至少有 30 笔有效订单。复购分析另要求次月有至少 30 笔观察期已满的签收订单。地区规模等因素可能影响相关系数。</p></details>
+</section>
+<section class="card" id="alerts"><div class="card-heading"><div><h2>月度异动与地区贡献</h2><p>相邻完整月份环比变动达到 ±10% 时高亮。订单数仅计有效订单。</p></div><label class="single-label">分析月份<select id="alertPeriod"></select></label></div>
+<div id="alertCards" class="alert-grid"></div><div class="split-title"><h3>各州 GMV 变动</h3><span>按变动金额绝对值展示前六州</span></div><div id="regionDeltas"></div></section>
+</div>
+</main>
+<footer class="wrap footer"><span>Olist Brazil · 销售运营分析</span><a href="docs/metrics.md">指标口径 ↗</a></footer>
+</body></html>

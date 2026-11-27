@@ -1,0 +1,7 @@
+feature,outcome,n,r
+delivery_days,gmv,260,-0.4349813301667825
+delivery_days,repeat90_rate,222,-0.1524876447419682
+freight_share,gmv,260,-0.43819976272548705
+freight_share,repeat90_rate,222,0.028937224589417714
+review_score,gmv,260,0.13999312877545964
+review_score,repeat90_rate,222,0.09828811929007311

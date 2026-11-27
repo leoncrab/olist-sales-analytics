@@ -1,0 +1,600 @@
+{
+  "name": "Olist",
+  "compatibilityLevel": 1567,
+  "model": {
+    "culture": "zh-CN",
+    "defaultPowerBIDataSourceVersion": "powerBI_V3",
+    "sourceQueryCulture": "en-US",
+    "tables": [
+      {
+        "name": "趋势",
+        "columns": [
+          {
+            "name": "日期",
+            "dataType": "dateTime",
+            "sourceColumn": "period",
+            "summarizeBy": "none",
+            "formatString": "yyyy-MM-dd"
+          },
+          {
+            "name": "粒度代码",
+            "dataType": "string",
+            "sourceColumn": "grain",
+            "summarizeBy": "none",
+            "isHidden": true
+          },
+          {
+            "name": "商品金额",
+            "dataType": "double",
+            "sourceColumn": "gmv",
+            "summarizeBy": "none",
+            "formatString": "\"R$\" #,0.00;(\"R$\" #,0.00);\"R$\" 0.00"
+          },
+          {
+            "name": "下单数",
+            "dataType": "int64",
+            "sourceColumn": "orders",
+            "summarizeBy": "none",
+            "formatString": "#,0"
+          },
+          {
+            "name": "有效订单数",
+            "dataType": "int64",
+            "sourceColumn": "valid_orders",
+            "summarizeBy": "none",
+            "formatString": "#,0"
+          },
+          {
+            "name": "客单价",
+            "dataType": "double",
+            "sourceColumn": "aov",
+            "summarizeBy": "none",
+            "formatString": "\"R$\" #,0.00;(\"R$\" #,0.00);\"R$\" 0.00"
+          },
+          {
+            "name": "准时率",
+            "dataType": "double",
+            "sourceColumn": "on_time_rate",
+            "summarizeBy": "none",
+            "formatString": "0.0%;-0.0%;0.0%"
+          },
+          {
+            "name": "平均履约天数",
+            "dataType": "double",
+            "sourceColumn": "avg_delivery_days",
+            "summarizeBy": "none",
+            "formatString": "0.00"
+          }
+        ],
+        "partitions": [
+          {
+            "name": "趋势",
+            "mode": "import",
+            "source": {
+              "type": "m",
+              "expression": [
+                "let",
+                "    Raw = Csv.Document(File.Contents(DataFolder & \"/\" & \"trend.csv\"), [Delimiter=\",\", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),",
+                "    Headers = Table.PromoteHeaders(Raw, [PromoteAllScalars=true]),",
+                "    Columns = Table.SelectColumns(Headers, {\"period\", \"grain\", \"gmv\", \"orders\", \"valid_orders\", \"aov\", \"on_time_rate\", \"avg_delivery_days\"}),",
+                "    Blanks = Table.ReplaceValue(Columns, \"\", null, Replacer.ReplaceValue, Table.ColumnNames(Columns)),",
+                "    Typed = Table.TransformColumnTypes(Blanks, {{\"period\", type date}, {\"grain\", type text}, {\"gmv\", type number}, {\"orders\", Int64.Type}, {\"valid_orders\", Int64.Type}, {\"aov\", type number}, {\"on_time_rate\", type number}, {\"avg_delivery_days\", type number}}, \"en-US\"),",
+                "    Result = Table.SelectRows(Typed, each [grain] = \"day\" or [grain] = \"week\")",
+                "in",
+                "    Result"
+              ]
+            }
+          }
+        ],
+        "measures": [
+          {
+            "name": "GMV",
+            "expression": [
+              "VAR UnitCode = IF(SELECTEDVALUE('时间单位'[时间粒度], \"周\") = \"日\", \"day\", \"week\")",
+              "RETURN CALCULATE(SUM('趋势'[商品金额]), '趋势'[粒度代码] = UnitCode)"
+            ],
+            "formatString": "\"R$\" #,0.00;(\"R$\" #,0.00);\"R$\" 0.00"
+          },
+          {
+            "name": "订单量",
+            "expression": [
+              "VAR UnitCode = IF(SELECTEDVALUE('时间单位'[时间粒度], \"周\") = \"日\", \"day\", \"week\")",
+              "RETURN CALCULATE(SUM('趋势'[下单数]), '趋势'[粒度代码] = UnitCode)"
+            ],
+            "formatString": "#,0"
+          },
+          {
+            "name": "期间准时率",
+            "expression": [
+              "VAR UnitCode = IF(SELECTEDVALUE('时间单位'[时间粒度], \"周\") = \"日\", \"day\", \"week\")",
+              "RETURN CALCULATE(MAX('趋势'[准时率]), '趋势'[粒度代码] = UnitCode)"
+            ],
+            "formatString": "0.0%;-0.0%;0.0%"
+          },
+          {
+            "name": "期间履约天数",
+            "expression": [
+              "VAR UnitCode = IF(SELECTEDVALUE('时间单位'[时间粒度], \"周\") = \"日\", \"day\", \"week\")",
+              "RETURN CALCULATE(MAX('趋势'[平均履约天数]), '趋势'[粒度代码] = UnitCode)"
+            ],
+            "formatString": "0.00"
+          }
+        ]
+      },
+      {
+        "name": "时间单位",
+        "columns": [
+          {
+            "name": "时间粒度",
+            "dataType": "string",
+            "sourceColumn": "grain_label",
+            "summarizeBy": "none"
+          }
+        ],
+        "partitions": [
+          {
+            "name": "时间单位",
+            "mode": "import",
+            "source": {
+              "type": "m",
+              "expression": [
+                "#table(type table [grain_label = text], {{\"日\"}, {\"周\"}})"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "漏斗",
+        "columns": [
+          {
+            "name": "阶段代码",
+            "dataType": "string",
+            "sourceColumn": "stage",
+            "summarizeBy": "none",
+            "isHidden": true
+          },
+          {
+            "name": "达成订单数",
+            "dataType": "int64",
+            "sourceColumn": "reached",
+            "summarizeBy": "none",
+            "formatString": "#,0"
+          },
+          {
+            "name": "合格分母",
+            "dataType": "int64",
+            "sourceColumn": "eligible",
+            "summarizeBy": "none",
+            "formatString": "#,0"
+          },
+          {
+            "name": "环节转化率",
+            "dataType": "double",
+            "sourceColumn": "conversion",
+            "summarizeBy": "none",
+            "formatString": "0.0%;-0.0%;0.0%"
+          },
+          {
+            "name": "环节用时（天）",
+            "dataType": "double",
+            "sourceColumn": "avg_stage_days",
+            "summarizeBy": "none",
+            "formatString": "0.00"
+          },
+          {
+            "name": "序号",
+            "dataType": "int64",
+            "sourceColumn": "stage_order",
+            "summarizeBy": "none",
+            "formatString": "#,0",
+            "isHidden": true
+          },
+          {
+            "name": "阶段",
+            "dataType": "string",
+            "sourceColumn": "stage_label",
+            "summarizeBy": "none",
+            "sortByColumn": "序号"
+          }
+        ],
+        "partitions": [
+          {
+            "name": "漏斗",
+            "mode": "import",
+            "source": {
+              "type": "m",
+              "expression": [
+                "let",
+                "    Raw = Csv.Document(File.Contents(DataFolder & \"/\" & \"funnel.csv\"), [Delimiter=\",\", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),",
+                "    Headers = Table.PromoteHeaders(Raw, [PromoteAllScalars=true]),",
+                "    Columns = Table.SelectColumns(Headers, {\"stage\", \"reached\", \"eligible\", \"conversion\", \"avg_stage_days\"}),",
+                "    Blanks = Table.ReplaceValue(Columns, \"\", null, Replacer.ReplaceValue, Table.ColumnNames(Columns)),",
+                "    Typed = Table.TransformColumnTypes(Blanks, {{\"stage\", type text}, {\"reached\", Int64.Type}, {\"eligible\", Int64.Type}, {\"conversion\", type number}, {\"avg_stage_days\", type number}}, \"en-US\"),",
+                "    Sorted = Table.AddColumn(Typed, \"stage_order\", each List.PositionOf({\"placed\",\"paid\",\"shipped\",\"delivered\",\"repeat90\"}, [stage]) + 1, Int64.Type),",
+                "    Result = Table.AddColumn(Sorted, \"stage_label\", each {\"下单\",\"支付获批\",\"交承运商\",\"签收\",\"签收后90天内复购\"}{[stage_order]-1}, type text)",
+                "in",
+                "    Result"
+              ]
+            }
+          }
+        ],
+        "measures": [
+          {
+            "name": "达成量",
+            "expression": "SUM('漏斗'[达成订单数])",
+            "formatString": "#,0"
+          }
+        ]
+      },
+      {
+        "name": "区域",
+        "columns": [
+          {
+            "name": "维度代码",
+            "dataType": "string",
+            "sourceColumn": "dimension",
+            "summarizeBy": "none",
+            "isHidden": true
+          },
+          {
+            "name": "客户州",
+            "dataType": "string",
+            "sourceColumn": "member",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "有效订单数",
+            "dataType": "int64",
+            "sourceColumn": "orders",
+            "summarizeBy": "none",
+            "formatString": "#,0"
+          },
+          {
+            "name": "商品金额",
+            "dataType": "double",
+            "sourceColumn": "gmv",
+            "summarizeBy": "none",
+            "formatString": "\"R$\" #,0.00;(\"R$\" #,0.00);\"R$\" 0.00"
+          },
+          {
+            "name": "客单价",
+            "dataType": "double",
+            "sourceColumn": "aov",
+            "summarizeBy": "none",
+            "formatString": "\"R$\" #,0.00;(\"R$\" #,0.00);\"R$\" 0.00"
+          },
+          {
+            "name": "活跃卖家数",
+            "dataType": "int64",
+            "sourceColumn": "active_sellers",
+            "summarizeBy": "none",
+            "formatString": "#,0"
+          },
+          {
+            "name": "每卖家商品金额",
+            "dataType": "double",
+            "sourceColumn": "gmv_per_seller",
+            "summarizeBy": "none",
+            "formatString": "\"R$\" #,0.00;(\"R$\" #,0.00);\"R$\" 0.00"
+          },
+          {
+            "name": "商品金额／运费",
+            "dataType": "double",
+            "sourceColumn": "gmv_per_freight",
+            "summarizeBy": "none",
+            "formatString": "0.00"
+          },
+          {
+            "name": "金额排名",
+            "dataType": "int64",
+            "sourceColumn": "gmv_rank",
+            "summarizeBy": "none",
+            "formatString": "#,0"
+          }
+        ],
+        "partitions": [
+          {
+            "name": "区域",
+            "mode": "import",
+            "source": {
+              "type": "m",
+              "expression": [
+                "let",
+                "    Raw = Csv.Document(File.Contents(DataFolder & \"/\" & \"benchmark.csv\"), [Delimiter=\",\", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),",
+                "    Headers = Table.PromoteHeaders(Raw, [PromoteAllScalars=true]),",
+                "    Columns = Table.SelectColumns(Headers, {\"dimension\", \"member\", \"orders\", \"gmv\", \"aov\", \"active_sellers\", \"gmv_per_seller\", \"gmv_per_freight\", \"gmv_rank\"}),",
+                "    Blanks = Table.ReplaceValue(Columns, \"\", null, Replacer.ReplaceValue, Table.ColumnNames(Columns)),",
+                "    Typed = Table.TransformColumnTypes(Blanks, {{\"dimension\", type text}, {\"member\", type text}, {\"orders\", Int64.Type}, {\"gmv\", type number}, {\"aov\", type number}, {\"active_sellers\", Int64.Type}, {\"gmv_per_seller\", type number}, {\"gmv_per_freight\", type number}, {\"gmv_rank\", Int64.Type}}, \"en-US\"),",
+                "    Result = Table.SelectRows(Typed, each [dimension] = \"region\")",
+                "in",
+                "    Result"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "卖家",
+        "columns": [
+          {
+            "name": "维度代码",
+            "dataType": "string",
+            "sourceColumn": "dimension",
+            "summarizeBy": "none",
+            "isHidden": true
+          },
+          {
+            "name": "卖家标识",
+            "dataType": "string",
+            "sourceColumn": "member",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "有效订单数",
+            "dataType": "int64",
+            "sourceColumn": "orders",
+            "summarizeBy": "none",
+            "formatString": "#,0"
+          },
+          {
+            "name": "商品金额",
+            "dataType": "double",
+            "sourceColumn": "gmv",
+            "summarizeBy": "none",
+            "formatString": "\"R$\" #,0.00;(\"R$\" #,0.00);\"R$\" 0.00"
+          },
+          {
+            "name": "客单价",
+            "dataType": "double",
+            "sourceColumn": "aov",
+            "summarizeBy": "none",
+            "formatString": "\"R$\" #,0.00;(\"R$\" #,0.00);\"R$\" 0.00"
+          },
+          {
+            "name": "活跃卖家数",
+            "dataType": "int64",
+            "sourceColumn": "active_sellers",
+            "summarizeBy": "none",
+            "formatString": "#,0"
+          },
+          {
+            "name": "每卖家商品金额",
+            "dataType": "double",
+            "sourceColumn": "gmv_per_seller",
+            "summarizeBy": "none",
+            "formatString": "\"R$\" #,0.00;(\"R$\" #,0.00);\"R$\" 0.00"
+          },
+          {
+            "name": "商品金额／运费",
+            "dataType": "double",
+            "sourceColumn": "gmv_per_freight",
+            "summarizeBy": "none",
+            "formatString": "0.00"
+          },
+          {
+            "name": "金额排名",
+            "dataType": "int64",
+            "sourceColumn": "gmv_rank",
+            "summarizeBy": "none",
+            "formatString": "#,0"
+          }
+        ],
+        "partitions": [
+          {
+            "name": "卖家",
+            "mode": "import",
+            "source": {
+              "type": "m",
+              "expression": [
+                "let",
+                "    Raw = Csv.Document(File.Contents(DataFolder & \"/\" & \"benchmark.csv\"), [Delimiter=\",\", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),",
+                "    Headers = Table.PromoteHeaders(Raw, [PromoteAllScalars=true]),",
+                "    Columns = Table.SelectColumns(Headers, {\"dimension\", \"member\", \"orders\", \"gmv\", \"aov\", \"active_sellers\", \"gmv_per_seller\", \"gmv_per_freight\", \"gmv_rank\"}),",
+                "    Blanks = Table.ReplaceValue(Columns, \"\", null, Replacer.ReplaceValue, Table.ColumnNames(Columns)),",
+                "    Typed = Table.TransformColumnTypes(Blanks, {{\"dimension\", type text}, {\"member\", type text}, {\"orders\", Int64.Type}, {\"gmv\", type number}, {\"aov\", type number}, {\"active_sellers\", Int64.Type}, {\"gmv_per_seller\", type number}, {\"gmv_per_freight\", type number}, {\"gmv_rank\", Int64.Type}}, \"en-US\"),",
+                "    Result = Table.SelectRows(Typed, each [dimension] = \"seller\")",
+                "in",
+                "    Result"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "月度监测",
+        "columns": [
+          {
+            "name": "月份",
+            "dataType": "dateTime",
+            "sourceColumn": "period",
+            "summarizeBy": "none",
+            "formatString": "yyyy-MM"
+          },
+          {
+            "name": "指标代码",
+            "dataType": "string",
+            "sourceColumn": "metric",
+            "summarizeBy": "none",
+            "isHidden": true
+          },
+          {
+            "name": "本月值",
+            "dataType": "double",
+            "sourceColumn": "current_value",
+            "summarizeBy": "none",
+            "formatString": "#,0.00"
+          },
+          {
+            "name": "上月值",
+            "dataType": "double",
+            "sourceColumn": "previous_value",
+            "summarizeBy": "none",
+            "formatString": "#,0.00"
+          },
+          {
+            "name": "环比",
+            "dataType": "double",
+            "sourceColumn": "mom",
+            "summarizeBy": "none",
+            "formatString": "0.0%;-0.0%;0.0%"
+          },
+          {
+            "name": "指标",
+            "dataType": "string",
+            "sourceColumn": "metric_name",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "预警",
+            "dataType": "string",
+            "sourceColumn": "alert_label",
+            "summarizeBy": "none"
+          }
+        ],
+        "partitions": [
+          {
+            "name": "月度监测",
+            "mode": "import",
+            "source": {
+              "type": "m",
+              "expression": [
+                "let",
+                "    Raw = Csv.Document(File.Contents(DataFolder & \"/\" & \"alerts.csv\"), [Delimiter=\",\", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),",
+                "    Headers = Table.PromoteHeaders(Raw, [PromoteAllScalars=true]),",
+                "    Columns = Table.SelectColumns(Headers, {\"period\", \"metric\", \"current_value\", \"previous_value\", \"mom\", \"alert\"}),",
+                "    Blanks = Table.ReplaceValue(Columns, \"\", null, Replacer.ReplaceValue, Table.ColumnNames(Columns)),",
+                "    Typed = Table.TransformColumnTypes(Blanks, {{\"period\", type date}, {\"metric\", type text}, {\"current_value\", type number}, {\"previous_value\", type number}, {\"mom\", type number}, {\"alert\", Int64.Type}}, \"en-US\"),",
+                "    MetricLabels = Table.AddColumn(Typed, \"metric_name\", each Record.FieldOrDefault([gmv=\"GMV（R$）\", orders=\"有效订单数\", aov=\"客单价（R$）\"], [metric], [metric]), type text),",
+                "    Result = Table.AddColumn(MetricLabels, \"alert_label\", each if [mom] = null then \"缺少基线\" else if [alert] <> 1 then \"正常\" else if [mom] >= 0 then \"🟠 上升预警\" else \"🔴 下降预警\", type text)",
+                "in",
+                "    Result"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "州月度变化",
+        "columns": [
+          {
+            "name": "月份",
+            "dataType": "dateTime",
+            "sourceColumn": "period",
+            "summarizeBy": "none",
+            "formatString": "yyyy-MM"
+          },
+          {
+            "name": "客户州",
+            "dataType": "string",
+            "sourceColumn": "region",
+            "summarizeBy": "none"
+          },
+          {
+            "name": "商品金额",
+            "dataType": "double",
+            "sourceColumn": "gmv",
+            "summarizeBy": "none",
+            "formatString": "\"R$\" #,0.00;(\"R$\" #,0.00);\"R$\" 0.00"
+          },
+          {
+            "name": "上月商品金额",
+            "dataType": "double",
+            "sourceColumn": "previous_gmv",
+            "summarizeBy": "none",
+            "formatString": "\"R$\" #,0.00;(\"R$\" #,0.00);\"R$\" 0.00"
+          },
+          {
+            "name": "商品金额变化",
+            "dataType": "double",
+            "sourceColumn": "delta_gmv",
+            "summarizeBy": "none",
+            "formatString": "\"R$\" #,0.00;(\"R$\" #,0.00);\"R$\" 0.00"
+          },
+          {
+            "name": "变动幅度",
+            "dataType": "double",
+            "sourceColumn": "delta_magnitude",
+            "summarizeBy": "none",
+            "formatString": "\"R$\" #,0.00;(\"R$\" #,0.00);\"R$\" 0.00"
+          }
+        ],
+        "partitions": [
+          {
+            "name": "州月度变化",
+            "mode": "import",
+            "source": {
+              "type": "m",
+              "expression": [
+                "let",
+                "    Raw = Csv.Document(File.Contents(DataFolder & \"/\" & \"drilldown.csv\"), [Delimiter=\",\", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),",
+                "    Headers = Table.PromoteHeaders(Raw, [PromoteAllScalars=true]),",
+                "    Columns = Table.SelectColumns(Headers, {\"period\", \"region\", \"gmv\", \"previous_gmv\", \"delta_gmv\"}),",
+                "    Blanks = Table.ReplaceValue(Columns, \"\", null, Replacer.ReplaceValue, Table.ColumnNames(Columns)),",
+                "    Typed = Table.TransformColumnTypes(Blanks, {{\"period\", type date}, {\"region\", type text}, {\"gmv\", type number}, {\"previous_gmv\", type number}, {\"delta_gmv\", type number}}, \"en-US\"),",
+                "    Result = Table.AddColumn(Typed, \"delta_magnitude\", each Number.Abs([delta_gmv]), type number)",
+                "in",
+                "    Result"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "月份",
+        "columns": [
+          {
+            "name": "月份",
+            "dataType": "dateTime",
+            "sourceColumn": "period",
+            "summarizeBy": "none",
+            "formatString": "yyyy-MM"
+          }
+        ],
+        "partitions": [
+          {
+            "name": "月份",
+            "mode": "import",
+            "source": {
+              "type": "m",
+              "expression": [
+                "let",
+                "    Raw = Csv.Document(File.Contents(DataFolder & \"/\" & \"alerts.csv\"), [Delimiter=\",\", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),",
+                "    Headers = Table.PromoteHeaders(Raw, [PromoteAllScalars=true]),",
+                "    Columns = Table.SelectColumns(Headers, {\"period\"}),",
+                "    Blanks = Table.ReplaceValue(Columns, \"\", null, Replacer.ReplaceValue, Table.ColumnNames(Columns)),",
+                "    Typed = Table.TransformColumnTypes(Blanks, {{\"period\", type date}}, \"en-US\"),",
+                "    Result = Table.Distinct(Typed)",
+                "in",
+                "    Result"
+              ]
+            }
+          }
+        ]
+      }
+    ],
+    "relationships": [
+      {
+        "name": "a54f0621442bdbbc3c06",
+        "fromTable": "月度监测",
+        "fromColumn": "月份",
+        "toTable": "月份",
+        "toColumn": "月份"
+      },
+      {
+        "name": "c32e2cb791c9d5873c0a",
+        "fromTable": "州月度变化",
+        "fromColumn": "月份",
+        "toTable": "月份",
+        "toColumn": "月份"
+      }
+    ],
+    "expressions": [
+      {
+        "name": "DataFolder",
+        "kind": "m",
+        "expression": "\"C:/olist-sales-analytics/data/processed\" meta [IsParameterQuery=true, Type=\"Text\", IsParameterQueryRequired=true]"
+      }
+    ]
+  }
+}
